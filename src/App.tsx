@@ -1,5 +1,4 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Sky } from '@react-three/drei'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { buildMergedGeometry, generateIslandBlocks, terrainHeight, walkableHeight } from './terrain'
@@ -7,6 +6,7 @@ import {
   VoxelTree, FlowerPatches, GrassTufts, Rocks, Lantern,
   FloatingClouds, Waterfall, StreamPond, EdgeMist, PortfolioMarker,
 } from './environment'
+import { DayNightController, getDayNightProgress } from './components/DayNightController'
 import {
   ZONES_CONFIG,
   type PortfolioZoneConfig,
@@ -118,14 +118,51 @@ function House() {
     return isNaN(h) ? 0 : Math.round(h)
   }, [])
 
+  const porchLightRef = useRef<THREE.PointLight>(null)
+  const windowLeftMatRef = useRef<THREE.MeshStandardMaterial>(null)
+  const windowRightMatRef = useRef<THREE.MeshStandardMaterial>(null)
+
+  useFrame(({ clock }) => {
+    const p = getDayNightProgress()
+    // Staged sequence: Cottage illuminates at evening (p=0.4 to 0.78)
+    const houseP = THREE.MathUtils.clamp((p - 0.4) / 0.38, 0, 1)
+
+    if (porchLightRef.current) {
+      const flicker = Math.sin(clock.getElapsedTime() * 5.2) * 0.08
+      porchLightRef.current.intensity = THREE.MathUtils.lerp(0.0, 1.7 + flicker, houseP)
+      porchLightRef.current.distance = THREE.MathUtils.lerp(4, 9, houseP)
+    }
+
+    if (windowLeftMatRef.current && windowRightMatRef.current) {
+      const windowColor = houseP > 0.08 ? '#ffc83b' : '#7bc4e3'
+      windowLeftMatRef.current.color.set(windowColor)
+      windowLeftMatRef.current.emissive.set('#ff9100')
+      windowLeftMatRef.current.emissiveIntensity = houseP * 1.5
+
+      windowRightMatRef.current.color.set(windowColor)
+      windowRightMatRef.current.emissive.set('#ff9100')
+      windowRightMatRef.current.emissiveIntensity = houseP * 1.5
+    }
+  })
+
   return <group position={[5, houseY, 0]}>
     {blocks.map((b, i) => <Block key={i} position={b.p} color={b.c} />)}
     <Block position={[0, 1.55, -7.48]} color="#6ca8bf" scale={[0.7, 1.2, 0.08]} />
     <Block position={[0, 0.3, -7.55]} color="#63452e" scale={[1, 0.6, 0.15]} />
-    <Block position={[-1.25, 1.4, -7.5]} color="#7bc4e3" scale={[0.55, 0.65, 0.08]} />
-    <Block position={[1.25, 1.4, -7.5]} color="#7bc4e3" scale={[0.55, 0.65, 0.08]} />
+    {/* Left Window */}
+    <mesh position={[-1.25, 1.4, -7.5]} scale={[0.55, 0.65, 0.08]} castShadow>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial ref={windowLeftMatRef} color="#7bc4e3" roughness={0.4} />
+    </mesh>
+    {/* Right Window */}
+    <mesh position={[1.25, 1.4, -7.5]} scale={[0.55, 0.65, 0.08]} castShadow>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial ref={windowRightMatRef} color="#7bc4e3" roughness={0.4} />
+    </mesh>
     <Block position={[0, 4.15, -7]} color="#a35d3b" scale={[3.2, 0.55, 2.1]} />
     <Block position={[0, 4.5, -7]} color="#81452f" scale={[2.2, 0.4, 1.6]} />
+    {/* Warm interior porch glow */}
+    <pointLight ref={porchLightRef} position={[0, 1.6, -7.1]} color="#ffa726" intensity={0} distance={9} />
   </group>
 }
 
@@ -531,6 +568,7 @@ function World({
   isGesturing,
   onTourArrived,
   jumpRequestedRef,
+  isNight,
 }: {
   keys: React.MutableRefObject<Keys>
   touch: React.MutableRefObject<TouchDpad>
@@ -541,30 +579,10 @@ function World({
   isGesturing: boolean
   onTourArrived?: () => void
   jumpRequestedRef: React.MutableRefObject<boolean>
+  isNight: boolean
 }) {
   return <>
-    <color attach="background" args={['#c5e4f7']} />
-    <Sky sunPosition={[80, 30, 25]} turbidity={5} rayleigh={1.5} mieCoefficient={0.003} mieDirectionalG={0.92} />
-
-    {/* Warm sunlight with soft shadows */}
-    <ambientLight intensity={0.9} color="#ffeedd" />
-    <directionalLight
-      position={[10, 16, 8]}
-      intensity={2.2}
-      color="#fff5e6"
-      castShadow
-      shadow-mapSize={[1024, 1024]}
-      shadow-camera-left={-15}
-      shadow-camera-right={15}
-      shadow-camera-top={15}
-      shadow-camera-bottom={-15}
-      shadow-camera-near={1}
-      shadow-camera-far={40}
-      shadow-bias={-0.001}
-    />
-    <directionalLight position={[-6, 8, -5]} intensity={0.4} color="#aaccff" />
-    <hemisphereLight args={['#87ceeb', '#654321', 0.3]} />
-
+    <DayNightController isNight={isNight} />
     <Island />
     <Player
       keys={keys}
@@ -577,8 +595,6 @@ function World({
       onTourArrived={onTourArrived}
       jumpRequestedRef={jumpRequestedRef}
     />
-
-    <fog attach="fog" args={['#c5e4f7', 24, 55]} />
   </>
 }
 
@@ -592,10 +608,12 @@ function HUD({
   nearZone,
   isTourActive,
   isMuted,
+  isNight,
   siteSettings,
   onOpenZone,
   onToggleTour,
   onToggleAudio,
+  onToggleTheme,
 }: {
   positionRef: React.MutableRefObject<THREE.Vector3>
   nearHouseRef: React.MutableRefObject<boolean>
@@ -603,10 +621,12 @@ function HUD({
   nearZone: PortfolioZoneConfig | null
   isTourActive: boolean
   isMuted: boolean
+  isNight: boolean
   siteSettings?: Record<string, string>
   onOpenZone: (zone: PortfolioZoneKey) => void
   onToggleTour: () => void
   onToggleAudio: () => void
+  onToggleTheme: () => void
 }) {
   const [pos, setPos] = useState({ x: 0, z: 3 })
   const [nearHouse, setNearHouse] = useState(false)
@@ -663,6 +683,21 @@ function HUD({
         title={isMuted ? 'Unmute audio' : 'Mute audio'}
       >
         {isMuted ? '🔇' : '🔊'}
+      </button>
+      <button
+        type="button"
+        className={`theme-toggle-button ${isNight ? 'night' : 'day'}`}
+        onClick={onToggleTheme}
+        aria-label={isNight ? 'Current mode: Night. Click to switch to Day mode' : 'Current mode: Day. Click to switch to Night mode'}
+        aria-pressed={isNight}
+        title={isNight ? 'Switch to Day mode' : 'Switch to Night mode'}
+      >
+        <span className="theme-toggle-track">
+          <span className="theme-toggle-thumb">
+            <span className="theme-toggle-icon" aria-hidden="true">{isNight ? '🌙' : '☀️'}</span>
+          </span>
+        </span>
+        <span className="theme-toggle-label">{isNight ? 'Night' : 'Day'}</span>
       </button>
     </header>
 
@@ -787,6 +822,28 @@ export default function App() {
 
   // Audio system state
   const [isMuted, setIsMuted] = useState(() => soundSystem.getMuted())
+
+  // Day / Night Environment Mode (persisted in localStorage, default 'day')
+  const [isNight, setIsNight] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('portfolio_theme')
+      if (saved !== null) {
+        return saved === 'night'
+      }
+    }
+    return false
+  })
+
+  const handleToggleTheme = useCallback(() => {
+    setIsNight(prev => {
+      const next = !prev
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('portfolio_theme', next ? 'night' : 'day')
+      }
+      soundSystem.playClick()
+      return next
+    })
+  }, [])
 
   // Guided Tour State
   const [isTourActive, setIsTourActive] = useState(false)
@@ -1115,7 +1172,7 @@ export default function App() {
   const tourTarget = isTourActive && isTraveling && currentTourStop ? currentTourStop.standPosition : null
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${isNight ? 'theme-night' : 'theme-day'}`}>
       <Canvas
         shadows
         dpr={[1, 1.5]}
@@ -1133,6 +1190,7 @@ export default function App() {
             isGesturing={isGesturing}
             onTourArrived={handleTourArrived}
             jumpRequestedRef={jumpRequestedRef}
+            isNight={isNight}
           />
         </Suspense>
       </Canvas>
@@ -1153,10 +1211,12 @@ export default function App() {
         nearZone={nearZone}
         isTourActive={isTourActive}
         isMuted={isMuted}
+        isNight={isNight}
         siteSettings={portfolioData?.siteSettings}
         onOpenZone={handleOpenZone}
         onToggleTour={handleToggleTour}
         onToggleAudio={handleToggleAudio}
+        onToggleTheme={handleToggleTheme}
       />
 
       {/* Showcase Status HUD (Pixel Hearts & Drumsticks) */}
