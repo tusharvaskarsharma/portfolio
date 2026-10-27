@@ -109,8 +109,8 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
   }), [])
 
   // Corona textures (cached)
-  const sunCoronaTexture = useMemo(() => createRadialGlowTexture('rgba(255, 235, 140, 0.85)', 'rgba(255, 160, 40, 0.4)'), [])
-  const moonCoronaTexture = useMemo(() => createRadialGlowTexture('rgba(220, 240, 255, 0.75)', 'rgba(120, 170, 255, 0.3)'), [])
+  const sunCoronaTexture = useMemo(() => createRadialGlowTexture('rgba(255, 230, 150, 0.7)', 'rgba(255, 160, 50, 0.22)'), [])
+  const moonCoronaTexture = useMemo(() => createRadialGlowTexture('rgba(215, 235, 255, 0.65)', 'rgba(130, 175, 245, 0.2)'), [])
 
   // Helper colors for multi-stage environmental interpolation
   const colors = useMemo(() => ({
@@ -270,13 +270,13 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
     /* ---------------------------------------------------------------- */
     /*  2. Sun Orbital Motion & Appearance                              */
     /* ---------------------------------------------------------------- */
-    // Sun descends from elevated day position [6.5, 7.2, -11] down to sunset horizon [18, 0.5, -14] and below
+    // Sun descends from distant elevated day position [30.0, 11.2, -44.0] down toward sunset horizon [52.0, -14.0, -50.0]
     const sunT = p
-    const sunX = THREE.MathUtils.lerp(6.5, 18, sunT)
+    const sunX = THREE.MathUtils.lerp(30.0, 52.0, sunT)
     const finalSunY = sunT < 0.35
-      ? THREE.MathUtils.lerp(7.2, 5.2, sunT / 0.35)
-      : THREE.MathUtils.lerp(5.2, -9.0, (sunT - 0.35) / 0.65)
-    const sunZ = THREE.MathUtils.lerp(-11, -14, sunT)
+      ? THREE.MathUtils.lerp(11.2, 7.5, sunT / 0.35)
+      : THREE.MathUtils.lerp(7.5, -14.0, (sunT - 0.35) / 0.65)
+    const sunZ = THREE.MathUtils.lerp(-44.0, -50.0, sunT)
     sunPos.set(sunX, finalSunY, sunZ)
 
     if (sunGroupRef.current) {
@@ -298,9 +298,9 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
         sunCoreMatRef.current.opacity = sunFade
 
         sunHaloMatRef.current.color.copy(colors.tempSun)
-        sunHaloMatRef.current.opacity = sunFade * 0.45
+        sunHaloMatRef.current.opacity = sunFade * 0.3
 
-        sunCoronaMatRef.current.opacity = sunFade * 0.7
+        sunCoronaMatRef.current.opacity = sunFade * 0.42
       }
     }
 
@@ -326,13 +326,13 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
     /* ---------------------------------------------------------------- */
     /*  3. Moon Orbital Motion & Appearance                             */
     /* ---------------------------------------------------------------- */
-    // Moon rises opposite the sun: from below horizon [-18, -9, -14] up to elevated night sky [-6.5, 7.2, -11]
+    // Moon rises opposite the sun: from below distant horizon [-52.0, -14.0, -50.0] up to elevated night sky [-28.0, 11.2, -44.0]
     const moonT = p
-    const moonX = THREE.MathUtils.lerp(-18, -6.5, moonT)
+    const moonX = THREE.MathUtils.lerp(-52.0, -28.0, moonT)
     const finalMoonY = moonT < 0.65
-      ? THREE.MathUtils.lerp(-9.0, 5.2, moonT / 0.65)
-      : THREE.MathUtils.lerp(5.2, 7.2, (moonT - 0.65) / 0.35)
-    const moonZ = THREE.MathUtils.lerp(-14, -11, moonT)
+      ? THREE.MathUtils.lerp(-14.0, 7.5, moonT / 0.65)
+      : THREE.MathUtils.lerp(7.5, 11.2, (moonT - 0.65) / 0.35)
+    const moonZ = THREE.MathUtils.lerp(-50.0, -44.0, moonT)
     moonPos.set(moonX, finalMoonY, moonZ)
 
     if (moonGroupRef.current) {
@@ -345,8 +345,8 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
 
       if (moonCoreMatRef.current && moonHaloMatRef.current && moonCoronaMatRef.current) {
         moonCoreMatRef.current.opacity = moonFade
-        moonHaloMatRef.current.opacity = moonFade * 0.35
-        moonCoronaMatRef.current.opacity = moonFade * 0.55
+        moonHaloMatRef.current.opacity = moonFade * 0.25
+        moonCoronaMatRef.current.opacity = moonFade * 0.35
       }
     }
 
@@ -454,23 +454,23 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
       <group ref={sunGroupRef}>
         {/* Main Sun Cube */}
         <mesh>
-          <boxGeometry args={[4.2, 4.2, 4.2]} />
+          <boxGeometry args={[7.2, 7.2, 7.2]} />
           <meshBasicMaterial ref={sunCoreMatRef} color="#fff6b0" fog={false} transparent opacity={1} />
         </mesh>
         {/* Soft Golden Outer Halo */}
         <mesh>
-          <boxGeometry args={[5.6, 5.6, 5.6]} />
-          <meshBasicMaterial ref={sunHaloMatRef} color="#ffb74d" fog={false} transparent opacity={0.4} />
+          <boxGeometry args={[8.8, 8.8, 8.8]} />
+          <meshBasicMaterial ref={sunHaloMatRef} color="#ffb74d" fog={false} transparent opacity={0.3} />
         </mesh>
         {/* Atmospheric Corona Billboard Quad */}
-        <mesh position={[0, 0, -0.5]}>
-          <planeGeometry args={[16, 16]} />
+        <mesh position={[0, 0, -0.6]}>
+          <planeGeometry args={[18, 18]} />
           <meshBasicMaterial
             ref={sunCoronaMatRef}
             map={sunCoronaTexture}
             fog={false}
             transparent
-            opacity={0.7}
+            opacity={0.42}
             depthWrite={false}
           />
         </mesh>
@@ -482,36 +482,36 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
       <group ref={moonGroupRef} visible={false}>
         {/* Main Moon Cube */}
         <mesh>
-          <boxGeometry args={[3.8, 3.8, 3.8]} />
+          <boxGeometry args={[6.5, 6.5, 6.5]} />
           <meshBasicMaterial ref={moonCoreMatRef} color="#e6f2ff" fog={false} transparent opacity={0} />
         </mesh>
         {/* Voxel Crater Markings (Minecraft-style lunar details) */}
-        <mesh position={[-0.8, 0.7, 1.91]}>
-          <boxGeometry args={[1.0, 1.0, 0.08]} />
+        <mesh position={[-1.37, 1.2, 3.26]}>
+          <boxGeometry args={[1.7, 1.7, 0.1]} />
           <meshBasicMaterial color="#a8c2de" fog={false} />
         </mesh>
-        <mesh position={[0.7, -0.6, 1.91]}>
-          <boxGeometry args={[1.2, 0.9, 0.08]} />
+        <mesh position={[1.2, -1.02, 3.26]}>
+          <boxGeometry args={[2.0, 1.5, 0.1]} />
           <meshBasicMaterial color="#a8c2de" fog={false} />
         </mesh>
-        <mesh position={[-0.5, -0.8, 1.91]}>
-          <boxGeometry args={[0.7, 0.7, 0.08]} />
+        <mesh position={[-0.85, -1.37, 3.26]}>
+          <boxGeometry args={[1.2, 1.2, 0.1]} />
           <meshBasicMaterial color="#b6cee8" fog={false} />
         </mesh>
         {/* Soft Silver/Blue Outer Halo */}
         <mesh>
-          <boxGeometry args={[5.0, 5.0, 5.0]} />
+          <boxGeometry args={[8.0, 8.0, 8.0]} />
           <meshBasicMaterial ref={moonHaloMatRef} color="#90b8f0" fog={false} transparent opacity={0} />
         </mesh>
         {/* Moonlight Corona Billboard Quad */}
-        <mesh position={[0, 0, -0.5]}>
-          <planeGeometry args={[14, 14]} />
+        <mesh position={[0, 0, -0.6]}>
+          <planeGeometry args={[17, 17]} />
           <meshBasicMaterial
             ref={moonCoronaMatRef}
             map={moonCoronaTexture}
             fog={false}
             transparent
-            opacity={0}
+            opacity={0.35}
             depthWrite={false}
           />
         </mesh>
@@ -523,34 +523,34 @@ export function DayNightController({ isNight }: DayNightControllerProps) {
       {/* Primary Daylight / Sunset Directional Light */}
       <directionalLight
         ref={sunLightRef}
-        position={[24, 34, 20]}
+        position={[30, 11.2, -44]}
         intensity={2.2}
         color="#fff5e6"
         castShadow
         shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-16}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
         shadow-camera-near={1}
-        shadow-camera-far={65}
+        shadow-camera-far={100}
         shadow-bias={-0.001}
       />
 
       {/* Primary Moonlight Directional Light */}
       <directionalLight
         ref={moonLightRef}
-        position={[-26, 32, -22]}
+        position={[-28, 11.2, -44]}
         intensity={0}
         color="#8cb6f4"
         castShadow={false}
         shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-16}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
         shadow-camera-near={1}
-        shadow-camera-far={65}
+        shadow-camera-far={100}
         shadow-bias={-0.001}
       />
 
